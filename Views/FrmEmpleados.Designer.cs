@@ -29,7 +29,7 @@
             lblNombre.AutoSize = true;
             lblNombre.Location = new Point(20, 20);
             lblNombre.Name = "lblNombre";
-            lblNombre.Text = "Nombre";
+            lblNombre.Text = "Nombre y apellido";
 
             lblTelefono.AutoSize = true;
             lblTelefono.Location = new Point(290, 20);

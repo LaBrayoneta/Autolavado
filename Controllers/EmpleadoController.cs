@@ -25,6 +25,17 @@ namespace Autolavado.Controllers
             return lista;
         }
 
+        public bool ExisteTelefono(string telefono, int idExcluir)
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            using var cmd = new MySqlCommand(
+                "SELECT COUNT(*) FROM empleado WHERE telefono=@tel AND id<>@id", con);
+            cmd.Parameters.AddWithValue("@tel", telefono);
+            cmd.Parameters.AddWithValue("@id", idExcluir);
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+        }
+
         public void Agregar(Empleado emp)
         {
             using var con = Conexion.ObtenerConexion();
