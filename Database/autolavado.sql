@@ -1,0 +1,41 @@
+CREATE DATABASE IF NOT EXISTS autolavado CHARACTER SET utf8mb4;
+USE autolavado;
+
+CREATE TABLE IF NOT EXISTS cliente (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  telefono VARCHAR(20)
+);
+
+CREATE TABLE IF NOT EXISTS vehiculo (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  patente VARCHAR(10) NOT NULL UNIQUE,
+  marca_modelo VARCHAR(100),
+  id_cliente INT NOT NULL,
+  FOREIGN KEY (id_cliente) REFERENCES cliente(id)
+);
+
+CREATE TABLE IF NOT EXISTS servicio (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  precio DECIMAL(10,2) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS empleado (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  telefono VARCHAR(20)
+);
+
+CREATE TABLE IF NOT EXISTS trabajo (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  fecha DATETIME NOT NULL,
+  id_vehiculo INT NOT NULL,
+  id_servicio INT NOT NULL,
+  id_empleado INT NOT NULL,
+  precio DECIMAL(10,2) NOT NULL,
+  estado VARCHAR(20) DEFAULT 'Pendiente',
+  FOREIGN KEY (id_vehiculo) REFERENCES vehiculo(id),
+  FOREIGN KEY (id_servicio) REFERENCES servicio(id),
+  FOREIGN KEY (id_empleado) REFERENCES empleado(id)
+);
