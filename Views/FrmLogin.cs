@@ -53,7 +53,7 @@ namespace Autolavado.Views
             {
                 Controls.Add(new Label
                 {
-                    Text = "Todavía no hay usuarios. Creá el primero para empezar a usar el sistema.",
+                    Text = "Todavía no hay usuarios. Creá el primero.",
                     AutoSize = false,
                     Size = new Size(320, 36),
                     Location = new Point(20, y)
