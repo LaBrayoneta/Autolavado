@@ -1,3 +1,4 @@
+using Autolavado.Utils;
 using Autolavado.Views;
 
 namespace Autolavado
@@ -7,6 +8,43 @@ namespace Autolavado
         public Form1()
         {
             InitializeComponent();
+            AgregarBotonCerrarSesion();
+            ActualizarTitulo();
+        }
+
+        private void AgregarBotonCerrarSesion()
+        {
+            var btnCerrarSesion = new Button
+            {
+                Name = "btnCerrarSesion",
+                Text = "Cerrar sesión",
+                Size = new Size(220, 40),
+                Location = new Point(btnEmpleados.Left, btnEmpleados.Bottom + 25)
+            };
+            btnCerrarSesion.Click += btnCerrarSesion_Click;
+            Controls.Add(btnCerrarSesion);
+            ClientSize = new Size(ClientSize.Width, btnCerrarSesion.Bottom + 25);
+        }
+
+        private void ActualizarTitulo()
+        {
+            Text = "Autolavado - Menú principal - Usuario: " + Sesion.Actual?.NombreUsuario;
+        }
+
+        private void btnCerrarSesion_Click(object? sender, EventArgs e)
+        {
+            Hide();
+            Sesion.Cerrar();
+            using var login = new FrmLogin(false);
+            if (login.ShowDialog() == DialogResult.OK)
+            {
+                ActualizarTitulo();
+                Show();
+            }
+            else
+            {
+                Close();
+            }
         }
 
         private void btnTrabajos_Click(object sender, EventArgs e)

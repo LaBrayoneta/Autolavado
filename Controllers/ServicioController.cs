@@ -1,4 +1,4 @@
-﻿using Autolavado.Data;
+using Autolavado.Data;
 using Autolavado.Models;
 using MySqlConnector;
 
@@ -23,6 +23,17 @@ namespace Autolavado.Controllers
                 });
             }
             return lista;
+        }
+
+        public bool ExisteNombre(string nombre, int idExcluir)
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            using var cmd = new MySqlCommand(
+                "SELECT COUNT(*) FROM servicio WHERE nombre=@nombre AND id<>@id", con);
+            cmd.Parameters.AddWithValue("@nombre", nombre);
+            cmd.Parameters.AddWithValue("@id", idExcluir);
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
         }
 
         public void Agregar(Servicio s)

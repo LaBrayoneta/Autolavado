@@ -1,5 +1,6 @@
-﻿using Autolavado.Controllers;
+using Autolavado.Controllers;
 using Autolavado.Models;
+using Autolavado.Utils;
 
 namespace Autolavado.Views
 {
@@ -12,12 +13,16 @@ namespace Autolavado.Views
         public FrmVehiculos()
         {
             InitializeComponent();
+            txtPatente.MaxLength = 9;
+            txtPatente.CharacterCasing = CharacterCasing.Upper;
+            txtMarca.MaxLength = 60;
         }
 
         private void FrmVehiculos_Load(object sender, EventArgs e)
         {
             CargarClientes();
             CargarGrilla();
+            ActualizarBotones();
         }
 
         private void CargarClientes()
@@ -30,7 +35,7 @@ namespace Autolavado.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el cliente"));
             }
         }
 
@@ -41,10 +46,16 @@ namespace Autolavado.Views
                 dgvVehiculos.DataSource = controller.Listar();
                 if (dgvVehiculos.Columns["IdCliente"] != null)
                     dgvVehiculos.Columns["IdCliente"].Visible = false;
+                if (dgvVehiculos.Columns["MarcaModelo"] != null)
+                    dgvVehiculos.Columns["MarcaModelo"].HeaderText = "Marca y modelo";
+                if (dgvVehiculos.Columns["ClienteNombre"] != null)
+                    dgvVehiculos.Columns["ClienteNombre"].HeaderText = "Cliente";
+                dgvVehiculos.CurrentCell = null;
+                dgvVehiculos.ClearSelection();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el vehículo"));
             }
         }
 
@@ -53,18 +64,52 @@ namespace Autolavado.Views
             txtPatente.Clear();
             txtMarca.Clear();
             idSeleccionado = 0;
+            ActualizarBotones();
+            txtPatente.Focus();
+        }
+
+        private void ActualizarBotones()
+        {
+            btnModificar.Enabled = idSeleccionado != 0;
+            btnEliminar.Enabled = idSeleccionado != 0;
         }
 
         private bool Validar()
         {
-            if (string.IsNullOrWhiteSpace(txtPatente.Text))
-            {
-                MessageBox.Show("La patente es obligatoria");
-                return false;
-            }
             if (cmbCliente.SelectedValue == null)
             {
-                MessageBox.Show("Primero cargá un cliente para asignarle el vehículo");
+                Mensajes.Aviso("Primero cargá un cliente para asignarle el vehículo.");
+                return false;
+            }
+
+            txtPatente.Text = Validador.NormalizarPatente(txtPatente.Text);
+            if (!Validador.PatenteValida(txtPatente.Text))
+            {
+                Mensajes.Aviso("La patente no es válida. Formatos: AB123CD (nueva) o ABC123 (anterior).");
+                txtPatente.Focus();
+                return false;
+            }
+
+            txtMarca.Text = Validador.LimpiarEspacios(txtMarca.Text);
+            if (txtMarca.Text.Length > 0 && !Validador.TextoValido(txtMarca.Text))
+            {
+                Mensajes.Aviso("La marca y modelo solo pueden tener letras, números y signos comunes (. , - ' & + ( ) /).");
+                txtMarca.Focus();
+                return false;
+            }
+
+            try
+            {
+                if (controller.ExistePatente(txtPatente.Text, idSeleccionado))
+                {
+                    Mensajes.Aviso("Ya existe un vehículo con esa patente.");
+                    txtPatente.Focus();
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Mensajes.Error(Validador.MensajeBD(ex, "el vehículo"));
                 return false;
             }
             return true;
@@ -75,9 +120,9 @@ namespace Autolavado.Views
             return new Vehiculo
             {
                 Id = idSeleccionado,
-                Patente = txtPatente.Text.Trim().ToUpper(),
-                MarcaModelo = txtMarca.Text.Trim(),
-                IdCliente = (int)cmbCliente.SelectedValue
+                Patente = txtPatente.Text,
+                MarcaModelo = string.IsNullOrWhiteSpace(txtMarca.Text) ? null : txtMarca.Text,
+                IdCliente = (int)cmbCliente.SelectedValue!
             };
         }
 
@@ -89,62 +134,57 @@ namespace Autolavado.Views
                 controller.Agregar(ArmarVehiculo());
                 Limpiar();
                 CargarGrilla();
+                Mensajes.Info("Vehículo agregado correctamente.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("No se pudo agregar (¿patente repetida?): " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el vehículo"));
             }
         }
 
         private void btnModificar_Click(object sender, EventArgs e)
         {
-            if (idSeleccionado == 0)
-            {
-                MessageBox.Show("Seleccioná un vehículo de la lista");
-                return;
-            }
+            if (idSeleccionado == 0) return;
             if (!Validar()) return;
             try
             {
                 controller.Modificar(ArmarVehiculo());
                 Limpiar();
                 CargarGrilla();
+                Mensajes.Info("Vehículo modificado correctamente.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el vehículo"));
             }
         }
 
         private void btnEliminar_Click(object sender, EventArgs e)
         {
-            if (idSeleccionado == 0)
-            {
-                MessageBox.Show("Seleccioná un vehículo de la lista");
-                return;
-            }
-            if (MessageBox.Show("¿Eliminar este vehículo?", "Confirmar",
-                MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (idSeleccionado == 0) return;
+            if (!Mensajes.Confirmar("¿Eliminar este vehículo?")) return;
             try
             {
                 controller.Eliminar(idSeleccionado);
                 Limpiar();
                 CargarGrilla();
+                Mensajes.Info("Vehículo eliminado correctamente.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("No se pudo eliminar (puede tener trabajos): " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el vehículo"));
             }
         }
 
         private void dgvVehiculos_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            var v = (Vehiculo)dgvVehiculos.Rows[e.RowIndex].DataBoundItem;
+            if (dgvVehiculos.Rows[e.RowIndex].DataBoundItem is not Vehiculo v) return;
             idSeleccionado = v.Id;
             txtPatente.Text = v.Patente;
-            txtMarca.Text = v.MarcaModelo;
+            txtMarca.Text = v.MarcaModelo ?? "";
             cmbCliente.SelectedValue = v.IdCliente;
+            ActualizarBotones();
         }
     }
 }

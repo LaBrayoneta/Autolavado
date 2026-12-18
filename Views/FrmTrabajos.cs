@@ -1,5 +1,6 @@
-﻿using Autolavado.Controllers;
+using Autolavado.Controllers;
 using Autolavado.Models;
+using Autolavado.Utils;
 
 namespace Autolavado.Views
 {
@@ -14,6 +15,10 @@ namespace Autolavado.Views
         public FrmTrabajos()
         {
             InitializeComponent();
+            txtPrecio.MaxLength = 12;
+            cmbEstado.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbEstado.Items.Clear();
+            cmbEstado.Items.AddRange(EstadoTrabajo.Todos);
         }
 
         private void FrmTrabajos_Load(object sender, EventArgs e)
@@ -36,10 +41,11 @@ namespace Autolavado.Views
                 cmbServicio.SelectedIndexChanged += cmbServicio_SelectedIndexChanged;
                 CompletarPrecio();
                 CargarGrilla();
+                ActualizarBotones();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el trabajo"));
             }
         }
 
@@ -51,7 +57,7 @@ namespace Autolavado.Views
         private void CompletarPrecio()
         {
             if (cmbServicio.SelectedItem is Servicio s)
-                txtPrecio.Text = s.Precio.ToString();
+                txtPrecio.Text = s.Precio.ToString("0.00");
         }
 
         private void CargarGrilla()
@@ -66,11 +72,17 @@ namespace Autolavado.Views
                     dgvTrabajos.Columns["ServicioNombre"].HeaderText = "Servicio";
                 if (dgvTrabajos.Columns["EmpleadoNombre"] != null)
                     dgvTrabajos.Columns["EmpleadoNombre"].HeaderText = "Empleado";
-                lblTotal.Text = "Recaudado hoy: $" + controller.TotalDelDia().ToString("N0");
+                if (dgvTrabajos.Columns["FechaFin"] != null)
+                    dgvTrabajos.Columns["FechaFin"].HeaderText = "Finalizado";
+                if (dgvTrabajos.Columns["Precio"] != null)
+                    dgvTrabajos.Columns["Precio"].DefaultCellStyle.Format = "N2";
+                dgvTrabajos.CurrentCell = null;
+                dgvTrabajos.ClearSelection();
+                lblTotal.Text = "Recaudado hoy: $" + controller.TotalDelDia().ToString("N2");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el trabajo"));
             }
         }
 
@@ -79,6 +91,13 @@ namespace Autolavado.Views
             cmbEstado.SelectedIndex = 0;
             CompletarPrecio();
             idSeleccionado = 0;
+            ActualizarBotones();
+        }
+
+        private void ActualizarBotones()
+        {
+            btnModificar.Enabled = idSeleccionado != 0;
+            btnEliminar.Enabled = idSeleccionado != 0;
         }
 
         private bool Validar(out decimal precio)
@@ -87,12 +106,19 @@ namespace Autolavado.Views
             if (cmbVehiculo.SelectedValue == null || cmbServicio.SelectedValue == null
                 || cmbEmpleado.SelectedValue == null)
             {
-                MessageBox.Show("Cargá antes al menos un vehículo, un servicio y un empleado");
+                Mensajes.Aviso("Cargá antes al menos un vehículo, un servicio y un empleado.");
                 return false;
             }
-            if (!decimal.TryParse(txtPrecio.Text, out precio) || precio <= 0)
+            if (!EstadoTrabajo.EsValido(cmbEstado.Text))
             {
-                MessageBox.Show("Ingresá un precio válido (mayor a 0)");
+                Mensajes.Aviso("Elegí un estado de la lista.");
+                cmbEstado.Focus();
+                return false;
+            }
+            if (!Validador.TryParsePrecio(txtPrecio.Text, out precio))
+            {
+                Mensajes.Aviso("Ingresá un precio válido: mayor a 0, con hasta 2 decimales (ej: 15000 o 15000,50).");
+                txtPrecio.Focus();
                 return false;
             }
             return true;
@@ -119,64 +145,59 @@ namespace Autolavado.Views
                 controller.Agregar(ArmarTrabajo(precio));
                 Limpiar();
                 CargarGrilla();
+                Mensajes.Info("Trabajo registrado correctamente.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el trabajo"));
             }
         }
 
         private void btnModificar_Click(object sender, EventArgs e)
         {
-            if (idSeleccionado == 0)
-            {
-                MessageBox.Show("Seleccioná un trabajo de la lista");
-                return;
-            }
+            if (idSeleccionado == 0) return;
             if (!Validar(out decimal precio)) return;
             try
             {
                 controller.Modificar(ArmarTrabajo(precio));
                 Limpiar();
                 CargarGrilla();
+                Mensajes.Info("Trabajo modificado correctamente.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el trabajo"));
             }
         }
 
         private void btnEliminar_Click(object sender, EventArgs e)
         {
-            if (idSeleccionado == 0)
-            {
-                MessageBox.Show("Seleccioná un trabajo de la lista");
-                return;
-            }
-            if (MessageBox.Show("¿Eliminar este trabajo?", "Confirmar",
-                MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (idSeleccionado == 0) return;
+            if (!Mensajes.Confirmar("¿Eliminar este trabajo?")) return;
             try
             {
                 controller.Eliminar(idSeleccionado);
                 Limpiar();
                 CargarGrilla();
+                Mensajes.Info("Trabajo eliminado correctamente.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("No se pudo eliminar: " + ex.Message);
+                Mensajes.Error(Validador.MensajeBD(ex, "el trabajo"));
             }
         }
 
         private void dgvTrabajos_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            var t = (Trabajo)dgvTrabajos.Rows[e.RowIndex].DataBoundItem;
+            if (dgvTrabajos.Rows[e.RowIndex].DataBoundItem is not Trabajo t) return;
             idSeleccionado = t.Id;
             cmbVehiculo.SelectedValue = t.IdVehiculo;
             cmbServicio.SelectedValue = t.IdServicio;
             cmbEmpleado.SelectedValue = t.IdEmpleado;
             cmbEstado.Text = t.Estado;
-            txtPrecio.Text = t.Precio.ToString();
+            txtPrecio.Text = t.Precio.ToString("0.00");
+            ActualizarBotones();
         }
     }
 }

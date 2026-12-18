@@ -1,4 +1,4 @@
-﻿using Autolavado.Data;
+using Autolavado.Data;
 using Autolavado.Models;
 using MySqlConnector;
 
@@ -28,6 +28,17 @@ namespace Autolavado.Controllers
                 });
             }
             return lista;
+        }
+
+        public bool ExistePatente(string patente, int idExcluir)
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            using var cmd = new MySqlCommand(
+                "SELECT COUNT(*) FROM vehiculo WHERE patente=@patente AND id<>@id", con);
+            cmd.Parameters.AddWithValue("@patente", patente);
+            cmd.Parameters.AddWithValue("@id", idExcluir);
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
         }
 
         public void Agregar(Vehiculo v)
